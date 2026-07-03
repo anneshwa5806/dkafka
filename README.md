@@ -1,6 +1,6 @@
 # ⚡ The Small-Model Prompting Pipeline ⚡
 
-A terminal-based CLI prompting pipeline designed to generate and refine premium, HTML-based browser games using open-source models (specifically `Qwen3-Coder-30B` via the Hugging Face Serverless Inference API). It demonstrates how a structured sequence of specialized agent prompts can produce high-fidelity results comparable to frontier models (like Claude 3.5 Sonnet).
+A terminal-based CLI prompting pipeline designed to generate and refine premium, HTML-based browser games using open-source models (specifically `qwen/qwen3-coder:free` via the OpenRouter API). It demonstrates how a structured sequence of specialized agent prompts can produce high-fidelity results comparable to frontier models (like Claude 3.5 Sonnet).
 
 ---
 
@@ -47,31 +47,60 @@ Install the required packages using pip:
 pip install -r requirements.txt
 ```
 
-### 4. Set Up Hugging Face Token
-The pipeline uses the Hugging Face Serverless Inference API. You will need a User Access Token from your [Hugging Face Settings](https://huggingface.co/settings/tokens).
+### 4. Set Up OpenRouter API Key
+The pipeline uses the OpenRouter API. You will need an API Key from your [OpenRouter Keys page](https://openrouter.ai/keys).
 
-* **Option A (Automatic)**: Just run the program! If the token is missing, the CLI will prompt you to enter it and will automatically save it to a `.env` file in the project root.
-* **Option B (Manual)**: Create a file named `.env` in the root directory and add your token:
+* **Option A (Automatic)**: Just run the program! If the key is missing, the CLI will prompt you to enter it and will automatically save it to a `.env` file in the project root.
+* **Option B (Manual)**: Create a file named `.env` in the root directory and add your key:
   ```env
-  HF_TOKEN=your_huggingface_token_here
+  OPENROUTER_API_KEY=your_openrouter_api_key_here
   ```
 
 ---
 
 ## 💻 How to Run
 
-### 1. Run the Game Generator Pipeline
-Start the interactive CLI by running:
-```bash
-python main.py
-```
-**Interactive Prompt Steps**:
-1. **Enter the name of the game**: e.g., `snake`, `tetris`, `tic tac toe`, `pacman`.
-2. **Select Prompting Method**:
-   * Choose `1` for the Simple Prompt (Baseline Path A).
-   * Choose `2` for the Structured Prompt (Multi-Agent Path B).
+### Run the Pipeline / Local API Server
+This project now exposes a local HTTP API that runs the structured-only pipeline (UX → Architect → Coder → Verifier) and returns the final single-file HTML game. The simple/baseline prompt path has been removed — the API implements the structured PRD.
 
-The pipeline will run and output the generated files to the `outputs/` directory and log files to the `logs/` directory.
+Run the FastAPI server with Uvicorn:
+```bash
+# from project root
+uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+API endpoint:
+
+POST /generate
+Content-Type: application/json
+
+Request body:
+```json
+{ "game": "dino", "stream": false }
+```
+
+Successful response (200):
+```json
+{
+   "game": "dino",
+   "method": "structured",
+   "html": "<html>...</html>",
+   "output_path": "outputs/dino_structured_qwen.html",
+   "log_path": "logs/dino_structured_qwen_log_YYYYMMDD_HHMMSS.json",
+   "phases": { "ux": "...", "architect": "...", "coder": "...", "verifier": "..." }
+}
+```
+
+Example curl call:
+```bash
+curl -X POST http://localhost:8000/generate \
+   -H "Content-Type: application/json" \
+   -d '{"game": "dino", "stream": false}'
+```
+
+Notes:
+- The server writes the generated game HTML to `outputs/` and logs to `logs/` automatically.
+- Ensure `OPENROUTER_API_KEY` is set in `.env` or the environment before calling the API.
 
 ### 2. Run the Unit Tests
 To verify the pipeline logic and mock API calls, run:

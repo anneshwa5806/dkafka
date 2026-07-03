@@ -2,7 +2,7 @@ import sys
 import json
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, Optional
 
 from rich.console import Console
 from rich.panel import Panel
@@ -17,22 +17,9 @@ import pipeline
 console = Console()
 
 def check_and_setup_api_key():
-    """Ensure the Hugging Face Token is configured."""
+    """Ensure the OpenRouter API Key is configured, or bypass since we use the local FastAPI API."""
     if not config.is_api_key_set():
-        console.print(Panel.fit(
-            "[yellow]Hugging Face Token (HF_TOKEN) not found in environment or .env file![/yellow]\n"
-            "To use this pipeline, you need a Hugging Face User Access Token.\n"
-            "You can get one from: [cyan]https://huggingface.co/settings/tokens[/cyan]",
-            title="API Configuration Required",
-            border_style="yellow"
-        ))
-        api_key = Prompt.ask("[bold green]Enter your Hugging Face Token (HF_TOKEN)[/bold green]", password=True)
-        if api_key.strip():
-            config.save_api_key(api_key)
-            console.print("[green]✓ Hugging Face Token saved to .env file![/green]\n")
-        else:
-            console.print("[red]✗ Token cannot be empty. Exiting.[/red]")
-            sys.exit(1)
+        console.print("[yellow]Note: OpenRouter API Key not set. Local FastAPI API is used for generation.[/yellow]\n")
 
 def save_html_output(slug: str, method: str, html_content: str) -> Path:
     """Save the generated HTML file."""
@@ -101,51 +88,118 @@ def save_log_data(slug: str, method: str, log_data: Dict[str, Any]) -> Tuple[Pat
         
     return json_filepath, md_filepath
 
-def run_baseline(slug: str, description: str, coder_model: str) -> Dict[str, Any]:
-    console.print(Panel(f"[bold cyan]Running Path A: The Baseline (Simple Prompt)[/bold cyan]\nModel: [green]{coder_model}[/green]"))
-    
-    with Status("[bold yellow]Generating game in a single API call...[/bold yellow]", console=console) as status:
-        try:
-            html_content, log_data = pipeline.run_baseline_path(description, coder_model=coder_model)
-            html_path = save_html_output(slug, "simple", html_content)
-            json_path, md_path = save_log_data(slug, "simple", log_data)
-            
-            return {
-                "success": True,
-                "html_path": html_path,
-                "json_path": json_path,
-                "md_path": md_path,
-                "tokens": log_data["usage"]["prompt_tokens"] + log_data["usage"]["completion_tokens"]
-            }
-        except Exception as e:
-            console.print_exception()
-            return {"success": False, "error": str(e)}
 
-def run_structured(slug: str, description: str, coder_model: str, ux_architect_model: str, max_loops: int) -> Dict[str, Any]:
+def clean_ascii(text: str) -> str:
+    if not text:
+        return ""
+    replacements = {
+        "\u2713": "*",
+        "\u2717": "x",
+        "\u2718": "x",
+        "\u2192": "->",
+        "\u2013": "-",
+        "\u2014": "--",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2022": "*",
+    }
+    for k, v in replacements.items():
+        text = text.replace(k, v)
+    return text.encode('ascii', errors='replace').decode('ascii')
+
+
+def run_structured(slug: str, description: str, coder_model: str, ux_architect_model: str, max_loops: int, mode: str = "openrouter") -> Dict[str, Any]:
     console.print(Panel(
-        f"[bold magenta]Running Path B: The Structured Sequence[/bold magenta]\n"
-        f"UX/Architect Model: [green]{ux_architect_model}[/green]\n"
-        f"Coder/Verifier Model: [green]{coder_model}[/green]",
+        f"[bold magenta]Running Path B: The Structured Sequence via Local FastAPI[/bold magenta]\n"
+        f"Local API Server: [green]http://127.0.0.1:{config.SERVER_PORT}[/green]\n"
+        f"Generation Mode: [cyan]{mode.upper()}[/cyan]",
         title="Path B"
     ))
     
     # Simple callback to update status spinner text
     status_obj = Status("[bold yellow]Initializing structured pipeline...[/bold yellow]", console=console)
+    spinner_active = False
     
-    def update_status(text: str, step_num: int):
-        status_obj.update(f"[bold yellow][Step {step_num}/5] {text}[/bold yellow]")
+    def update_status(text: str, step_num: int, detail: Optional[str] = None):
+        nonlocal spinner_active
+        if detail is None:
+            status_obj.update(f"[bold yellow][Step {step_num}/5] {text}...[/bold yellow]")
+            if not spinner_active:
+                status_obj.start()
+                spinner_active = True
+        else:
+            if spinner_active:
+                status_obj.stop()
+                spinner_active = False
+            
+            detail_clean = clean_ascii(detail)
+            
+            # Print the dynamic panel for each phase
+            if step_num == 1:
+                console.print(Panel(detail_clean.strip(), title=f"[bold green]* Phase 1: UX Specifications[/bold green]", border_style="green"))
+            elif step_num == 2:
+                console.print(Panel(detail_clean.strip(), title=f"[bold blue]* Phase 2: Technical Architecture Blueprint[/bold blue]", border_style="blue"))
+            elif step_num == 3:
+                console.print(Panel(detail_clean.strip(), title=f"[bold yellow]* Phase 3: Initial Code Generation[/bold yellow]", border_style="yellow"))
+            elif step_num == 4:
+                if detail_clean.startswith("[VERIFIED]"):
+                    console.print(Panel(detail_clean.strip(), title=f"[bold green]* Phase 4: Verifier Audit - VERIFIED[/bold green]", border_style="green"))
+                else:
+                    console.print(Panel(detail_clean.strip(), title=f"[bold red]x Phase 4: Verifier Audit - NEEDS FIX[/bold red]", border_style="red"))
+            elif step_num == 5:
+                console.print(Panel(detail_clean.strip(), title=f"[bold magenta]* Phase 5: Coder Applied Fixes[/bold magenta]", border_style="magenta"))
 
-    status_obj.start()
     try:
-        html_content, log_data = pipeline.run_structured_path(
-            description,
-            coder_model=coder_model,
-            ux_architect_model=ux_architect_model,
-            max_loops=max_loops,
-            progress_callback=update_status
-        )
-        status_obj.stop()
+        import requests
+        host = "127.0.0.1" if config.SERVER_HOST == "0.0.0.0" else config.SERVER_HOST
+        api_url = f"http://{host}:{config.SERVER_PORT}/generate"
         
+        # Check if local FastAPI server is running
+        server_running = False
+        try:
+            resp = requests.get(f"http://{host}:{config.SERVER_PORT}/docs", timeout=2)
+            if resp.status_code == 200:
+                server_running = True
+        except requests.exceptions.RequestException:
+            pass
+            
+        if not server_running:
+            raise RuntimeError(
+                f"Local FastAPI server is not running on {host}:{config.SERVER_PORT}.\n"
+                f"Please start it in another terminal window first using:\n"
+                f"uvicorn server:app --host {config.SERVER_HOST} --port {config.SERVER_PORT} --reload"
+            )
+            
+        update_status("Sending request to local FastAPI server", 1)
+        
+        response = requests.post(api_url, json={"game": description, "mode": mode}, timeout=120)
+        response.raise_for_status()
+        res_data = response.json()
+        
+        if spinner_active:
+            status_obj.stop()
+            spinner_active = False
+            
+        html_content = res_data["html"]
+        log_data = res_data["log_data"]
+        
+        # Display the specifications in the terminal
+        ux_spec = res_data["phases"].get("ux", "")
+        arch_spec = res_data["phases"].get("architect", "")
+        update_status("UX Specifications", 1, ux_spec)
+        update_status("Technical Architecture Blueprint", 2, arch_spec)
+        
+        coder_resp = res_data["phases"].get("coder", "")
+        if coder_resp:
+            update_status("Initial Code Generation", 3, f"Initial code generated successfully.\nCode length: {len(coder_resp)} characters.")
+            
+        verifier_resp = res_data["phases"].get("verifier", "")
+        if verifier_resp:
+            status_tag = "[VERIFIED]" if log_data.get("verified") else "[NEEDS FIX]"
+            update_status(f"Verifier Audit - {status_tag}", 4, verifier_resp)
+            
         html_path = save_html_output(slug, "structured", html_content)
         json_path, md_path = save_log_data(slug, "structured", log_data)
         
@@ -159,14 +213,16 @@ def run_structured(slug: str, description: str, coder_model: str, ux_architect_m
             "loops": log_data["total_loops_run"]
         }
     except Exception as e:
-        status_obj.stop()
+        if spinner_active:
+            status_obj.stop()
+            spinner_active = False
         console.print_exception()
         return {"success": False, "error": str(e)}
 
 def main():
     console.print(Panel.fit(
-        "      [bold cyan]⚡ The Small-Model Prompting Pipeline ⚡[/bold cyan]      \n"
-        "Generate and refine HTML-based browser games using Hugging Face Serverless API.",
+        "      [bold cyan]* The Small-Model Prompting Pipeline *[/bold cyan]      \n"
+        "Generate and refine HTML-based browser games using OpenRouter API.",
         border_style="cyan"
     ))
     
@@ -177,29 +233,24 @@ def main():
     while not description.strip():
         description = Prompt.ask("[red]Game name cannot be empty. Please enter the name of the game[/red]")
         
+    # 2. Ask for the generation mode (Local Host vs Open Router)
+    console.print("\n[bold cyan]Select Generation Mode:[/bold cyan]")
+    console.print("  [bold green]1.[/bold green] Local Host (Use Cached logs / Local Fallback)")
+    console.print("  [bold green]2.[/bold green] Open Router (Through Open Router API)")
+    mode_choice = Prompt.ask("[bold green]Enter choice[/bold green]", choices=["1", "2"], default="1")
+    mode = "local" if mode_choice == "1" else "openrouter"
+
     # Create a safe slug for filenames
     slug = "".join(c if c.isalnum() or c == "_" else "" for c in description.lower().replace(" ", "_")).strip()
     if not slug:
         slug = "game"
         
-    # 2. Ask whether to use Simple Prompt or Structured Prompt
-    console.print("\n[bold]Select Prompting Method:[/bold]")
-    console.print("  [cyan]1[/cyan] : Simple Prompt")
-    console.print("  [cyan]2[/cyan] : Structured Prompt")
-    
-    choice = Prompt.ask("Choice", choices=["1", "2"], default="2")
-    
     coder_model = config.DEFAULT_CODER_MODEL
     ux_architect_model = config.DEFAULT_UX_ARCHITECT_MODEL
     max_loops = 3
     
     results = {}
-    
-    # 2. Run selected path
-    if choice == "1":
-        results["baseline"] = run_baseline(slug, description, coder_model)
-    elif choice == "2":
-        results["structured"] = run_structured(slug, description, coder_model, ux_architect_model, max_loops)
+    results["structured"] = run_structured(slug, description, coder_model, ux_architect_model, max_loops, mode=mode)
         
     # 3. Print summary table
     console.print("\n" + "=" * 60 + "\n")
@@ -211,19 +262,6 @@ def main():
     summary_table.add_column("Tokens Used", justify="right")
     summary_table.add_column("HTML Output File", style="yellow")
     summary_table.add_column("Log / Summary Files", style="blue")
-    
-    if "baseline" in results:
-        res = results["baseline"]
-        if res["success"]:
-            summary_table.add_row(
-                "Path A: Baseline",
-                "[green]Success[/green]",
-                f"{res['tokens']:,}",
-                str(res["html_path"].resolve()),
-                f"JSON: {res['json_path'].name}\nMD: {res['md_path'].name}"
-            )
-        else:
-            summary_table.add_row("Path A: Baseline", f"[red]Failed: {res['error']}[/red]", "-", "-", "-")
             
     if "structured" in results:
         res = results["structured"]

@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Tic Tac Toe</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0F0F12;
+            --cyan: #00F0FF;
+            --magenta: #FF00AA;
+            --glass-bg: rgba(10, 10, 15, 0.2);
+            --cell-size: min(100px, 25vw);
+            --grid-gap: 2%;
+            --padding: 3%;
+            --font-heading: 24px;
+            --font-ui: 16px;
+            --blur: 12px;
+            --glow: 0 0 15px rgba(0, 240, 255, 0.4);
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background: radial-gradient(ellipse at top, #1A1A2E, #0F0F12);
+            color: var(--cyan);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .hud {
+            width: 100%;
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur));
+            border-radius: 15px;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--glow);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            z-index: 10;
+        }
+
+        .score-container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .score-label {
+            font-size: 12px;
+            opacity: 0.7;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .score-value {
+            font-size: 20px;
+            font-weight: 700;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status {
+            font-size: 18px;
+            font-weight: 500;
+            text-align: center;
+            min-height: 24px;
+            animation: fade 0.5s ease-in-out;
+        }
+
+        .level-badge {
+            background: var(--magenta);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 0 10px var(--magenta);
+            animation: pulse 2s infinite;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, var(--cell-size));
+            grid-template-rows: repeat(3, var(--cell-size));
+            gap: var(--grid-gap);
+            padding: var(--padding);
+            justify-content: center;
+            margin: 0 auto;
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur));
+            border-radius: 15px;
+            box-shadow: var(--glow);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+        }
+
+        .cell {
+            background: rgba(10, 10, 15, 0.3);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+            aspect-ratio: 1;
+            transform: scale(1);
+        }
+
+        .cell:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+            z-index: 2;
+        }
+
+        .cell::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                rgba(0, 240, 255, 0.1), 
+                rgba(255, 0, 170, 0.1));
+            border-radius: 10px;
+        }
+
+        .cell.x {
+            background: rgba(255, 0, 170, 0.05);
+        }
+
+        .cell.o {
+            background: rgba(0, 240, 255, 0.05);
+        }
+
+        .cell.x::before {
+            background: linear-gradient(135deg, 
+                rgba(255, 0, 170, 0.15), 
+                rgba(0, 240, 255, 0.15));
+        }
+
+        .cell.o::before {
+            background: linear-gradient(135deg, 
+                rgba(0, 240, 255, 0.15), 
+                rgba(255, 0, 170, 0.15));
+        }
+
+        .x-mark, .o-mark {
+            position: relative;
+            width: 70%;
+            height: 70%;
+        }
+
+        .x-mark::before, .x-mark::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 12px;
+            background: var(--magenta);
+            border-radius: 6px;
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+            transition: var(--transition);
+        }
+
+        .x-mark::before {
+            transform: translateY(-50%) rotate(45deg);
+        }
+
+        .x-mark::after {
+            transform: translateY(-50%) rotate(-45deg);
+        }
+
+        .o-mark {
+            width: 100%;
+            height: 100%;
+            border: 12px solid var(--cyan);
+            border-radius: 50%;
+            box-sizing: border-box;
+            animation: drawO 1.5s ease-in-out forwards;
+        }
+
+        .cell.x .x-mark::before, 
+        .cell.x .x-mark::after {
+            background: var(--magenta);
+        }
+
+        .cell.o .o-mark {
+            border-color: var(--cyan);
+        }
+
+        .winning-cell {
+            animation: winPulse 1s infinite;
+        }
+
+        .winning-cell.x::before {
+            background: linear-gradient(135deg, 
+                rgba(255, 0, 170, 0.3), 
+                rgba(0, 240, 255, 0.3));
+        }
+
+        .winning-cell.o::before {
+            background: linear-gradient(135deg, 
+                rgba(0, 240, 255, 0.3), 
+                rgba(255, 0, 170, 0.3));
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur));
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            color: var(--cyan);
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: var(--glow);
+        }
+
+        .btn:hover {
+            background: rgba(0, 240, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .ai-thinking::after {
+            content: '•';
+            animation: pulse 1.2s infinite;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .score-float {
+            position: absolute;
+            color: var(--cyan);
+            font-weight: 700;
+            font-size: 24px;
+            animation: floatUp 1s forwards;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid var(--cyan);
+            animation: ripple 1.5s infinite;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes fade {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+
+        @keyframes winPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(0, 240, 255, 0); }
+        }
+
+        @keyframes drawO {
+            0% { 
+                width: 0;
+                height: 0;
+                border-width: 0;
+            }
+            100% { 
+                width: 100%;
+                height: 100%;
+                border-width: 12px;
+            }
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+        }
+
+        @keyframes ripple {
+            0% {
+                width: 0;
+                height: 0;
+                opacity: 0.7;
+            }
+            100% {
+                width: 100%;
+                height: 100%;
+                opacity: 0;
+            }
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                --cell-size: min(80px, 30vw);
+                --font-heading: 20px;
+                --font-ui: 14px;
+            }
+            
+            .hud {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .score-container {
+                gap: 15px;
+            }
+            
+            .controls {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="hud">
+            <div class="score-container">
+                <div class="score-item">
+                    <div class="score-label">Player</div>
+                    <div id="player-score" class="score-value">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">AI</div>
+                    <div id="ai-score" class="score-value">0</div>
+                </div>
+            </div>
+            <div id="game-status" class="status">Your Turn</div>
+            <div class="level-badge">Stage 1</div>
+        </div>
+        
+        <div id="game-board" class="game-board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+        
+        <div class="controls">
+            <button id="reset-btn" class="btn">New Game</button>
+            <button id="level-btn" class="btn">Level Up</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        const GameState = {
+            board: Array(9).fill(null),
+            playerSymbol: 'x',
+            aiSymbol: 'o',
+            playerScore: 0,
+            aiScore: 0,
+            highScore: 0,
+            turn: 'player',
+            winner: null,
+            isGameOver: false,
+            level: 1,
+            difficulty: 'medium',
+            lastMoveTime: null,
+            animationQueue: [],
+            hoverCell: null,
+            isAnimating: false,
+            audioContext: null,
+            sounds: {},
+            particles: [],
+            lastUpdate: Date.now(),
+            frameCount: 0
+        };
+
+        // Audio Manager
+        class SoundManager {
+            constructor() {
+                this.context = new (window.AudioContext || window.webkitAudioContext)();
+                this.sounds = {};
+                this.init();
+            }
+
+            init() {
+                this.sounds = {
+                    click: () => this.synth(440, 0.1, 0.05, 0.05, 'sine'),
+                    win: () => this.chord([261.63, 329.63, 392.00, 493.88], 1.0, 0.1, 'major7'),
+                    loss: () => this.hum(150, 0.3, 0.3, 0.1, 'sine', 0.8),
+                    aiMove: () => this.chime(659.25, 0.2, 0.5, 0.1, 'triangle')
+                };
+            }
+
+            synth(frequency, duration, attack, release, type = 'sine') {
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(frequency, this.context.currentTime);
+                gain.gain.setValueAtTime(0, this.context.currentTime);
+                gain.gain.linearRampToValueAtTime(0.4, this.context.currentTime + attack);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + duration - release);
+
+                osc.connect(gain);
+                gain.connect(this.context.destination);
+                osc.start();
+                osc.stop(this.context.currentTime + duration);
+            }
+
+            chord(frequencies, duration, attack, type, quality = 'major7') {
+                const oscs = frequencies.map(f => {
+                    const osc = this.context.createOscillator();
+                    const gain = this.context.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(f, this.context.currentTime);
+                    gain.gain.setValueAtTime(0, this.context.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.2, this.context.currentTime + attack);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + duration - 0.1);
+                    osc.connect(gain);
+                    gain.connect(this.context.destination);
+                    osc.start();
+                    return { osc, gain };
+                });
+                setTimeout(() => {
+                    oscs.forEach(({ osc }) => osc.stop());
+                }, duration * 1000);
+            }
+
+            hum(frequency, duration, attack, release, type, reverb) {
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                const filter = this.context.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(200, this.context.currentTime);
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(frequency, this.context.currentTime);
+                gain.gain.setValueAtTime(0, this.context.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.context.currentTime + attack);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + duration - release);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.context.destination);
+                osc.start();
+                osc.stop(this.context.currentTime + duration);
+            }
+
+            chime(frequency, duration, attack, release, type) {
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(frequency, this.context.currentTime);
+                gain.gain.setValueAtTime(0, this.context.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.context.currentTime + attack);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + duration - release);
+
+                osc.connect(gain);
+                gain.connect(this.context.destination);
+                osc.start();
+                osc.stop(this.context.currentTime + duration);
+            }
+
+            play(soundName) {
+                if (this.sounds[soundName]) {
+                    this.sounds[soundName]();
+                }
+            }
+        }
+
+        // Particle System
+        class Particle {
+            constructor(x, y, color, vx, vy) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = 100;
+                this.maxLife = 100;
+                this.size = 4 + Math.random() * 6;
+                this.trail = [];
+                this.maxTrail = 3;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+                this.life -= 2;
+                this.trail.unshift({ x: this.x, y: this.y });
+                if (this.trail.length > this.maxTrail) this.trail.pop();
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.life / this.maxLife;
+                ctx.fillStyle = this.color;
+
+                // Draw trail
+                for (let i = 0; i < this.trail.length; i++) {
+                    const p = this.trail[i];
+                    const alpha = (i + 1) / this.trail.length * 0.6;
+                    ctx.globalAlpha = alpha;
+                    ctx.fillRect(p.x - this.size / 2, p.y - this.size / 2, this.size, this.size);
+                }
+
+                // Draw particle
+                ctx.globalAlpha = 1;
+                ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+                ctx.restore();
+            }
+
+            isDead() {
+                return this.life <= 0;
+            }
+        }
+
+        // Game Logic
+        const GameLogic = {
+            checkWinner(board) {
+                const lines = [
+                    [0,1,2], [3,4,5], [6,7,8], // rows
+                    [0,3,6], [1,4,7], [2,5,8], // cols
+                    [0,4,8], [2,4,6]           // diagonals
+                ];
+                for (let line of lines) {
+                    const [a,b,c] = line;
+                    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                        return board[a];
+                    }
+                }
+                return board.every(cell => cell !== null) ? 'tie' : null;
+            },
+
+            getAIMove(board, difficulty = 'medium') {
+                const available = board.map((cell, i) => cell === null ? i : null).filter(Boolean);
+
+                if (difficulty === 'easy') {
+                    return available[Math.floor(Math.random() * available.length)];
+                }
+
+                if (difficulty === 'hard') {
+                    return this.minimax(board, 'o', true).index;
+                }
+
+                // medium = 70% hard, 30% random
+                return Math.random() < 0.7 ? this.minimax(board, 'o', true).index : available[Math.floor(Math.random() * available.length)];
+            },
+
+            minimax(board, player, isMaximizing) {
+                const winner = this.checkWinner(board);
+                if (winner === 'o') return { score: 10 };
+                if (winner === 'x') return { score: -10 };
+                if (winner === 'tie') return { score: 0 };
+
+                const available = board.map((cell, i) => cell === null ? i : null).filter(Boolean);
+
+                if (isMaximizing) {
+                    let bestScore = -Infinity;
+                    let bestMove = null;
+                    for (let i = 0; i < available.length; i++) {
+                        const move = available[i];
+                        board[move] = 'o';
+                        const score = this.minimax(board, 'x', false).score;
+                        board[move] = null;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = move;
+                        }
+                    }
+                    return { score: bestScore, index: bestMove };
+                } else {
+                    let bestScore = Infinity;
+                    let bestMove = null;
+                    for (let i = 0; i < available.length; i++) {
+                        const move = available[i];
+                        board[move] = 'x';
+                        const score = this.minimax(board, 'o', true).score;
+                        board[move] = null;
+                        if (score < bestScore) {
+                            bestScore = score;
+                            bestMove = move;
+                        }
+                    }
+                    return { score: bestScore, index: bestMove };
+                }
+            }
+        };
+
+        // Persistence
+        class Persistence {
+            static saveHighScore() {
+                const data = {
+                    highScore: GameState.highScore,
+                    lastPlay: Date.now()
+                };
+                localStorage.setItem('tictactoe-highscore', JSON.stringify(data));
+            }
+
+            static loadHighScore() {
+                const saved = localStorage.getItem('tictactoe-highscore');
+                if (!saved) return 0;
+                return JSON.parse(saved).highScore || 0;
+            }
+
+            static updateHighScore(newScore) {
+                if (newScore > GameState.highScore) {
+                    GameState.highScore = newScore;
+                    this.saveHighScore();
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // DOM Elements
+        const gameBoard = document.getElementById('game-board');
+        const cells = document.querySelectorAll('.cell');
+        const playerScoreEl = document.getElementById('player-score');
+        const aiScoreEl = document.getElementById('ai-score');
+        const gameStatusEl = document.getElementById('game-status');
+        const resetBtn = document.getElementById('reset-btn');
+        const levelBtn = document.getElementById('level-btn');
+
+        // Initialize
+        let soundManager = new SoundManager();
+        let canvas = document.createElement('canvas');
+        let ctx = canvas.getContext('2d');
+        document.body.appendChild(canvas);
+        canvas.style.position = 'fixed';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
+        canvas.style.zIndex = '100';
+        canvas.style.pointerEvents = 'none';
+
+        // Set canvas size to match window
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Update UI
+        function updateUI() {
+            playerScoreEl.textContent = GameState.playerScore;
+            aiScoreEl.textContent = GameState.aiScore;
+            document.querySelector('.level-badge').textContent = `Stage ${GameState.level}`;
+            
+            // Update status text
+            if (GameState.isGameOver) {
+                if (GameState.winner === GameState.playerSymbol) {
+                    gameStatusEl.textContent = 'You Win!';
+                    gameStatusEl.style.color = '#00F0FF';
+                } else if (GameState.winner === GameState.aiSymbol) {
+                    gameStatusEl.textContent = 'AI Wins!';
+                    gameStatusEl.style.color = '#FF00AA';
+                } else {
+                    gameStatusEl.textContent = 'It\'s a Tie!';
+                    gameStatusEl.style.color = '#FFFFFF';
+                }
+            } else {
+                gameStatusEl.textContent = GameState.turn === 'player' ? 'Your Turn' : 'AI Thinking...';
+                gameStatusEl.className = 'status';
+                if (GameState.turn === 'ai') {
+                    gameStatusEl.classList.add('ai-thinking');
+                }
+            }
+        }
+
+        // Create particles for win effect
+        function createWinParticles(x, y, color) {
+            for (let i = 0; i < 30; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1 + Math.random() * 3;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
+                GameState.particles.push(new Particle(x, y, color, vx, vy));
+            }
+        }
+
+        // Create ripple effect
+        function createRipple(x, y) {
+            const ripple = document.createElement('div');
+            ripple.className = 'ripple';
+            ripple.style.left = `${x - 20}px`;
+            ripple.style.top = `${y - 20}px`;
+            ripple.style.width = '40px';
+            ripple.style.height = '40px';
+            document.body.appendChild(ripple);
+            
+            setTimeout(() => {
+                ripple.remove();
+            }, 1500);
+        }
+
+        // Show score increment
+        function showScoreIncrement(player, amount = 1) {
+            const el = document.createElement('div');
+            el.className = 'score-float';
+            el.textContent = `+${amount}`;
+            el.style.left = `${Math.random() * 100}%`;
+            el.style.top = `${Math.random() * 100}%`;
+            document.body.appendChild(el);
+
+            setTimeout(() => {
+                el.remove();
+            }, 1000);
+        }
+
+        // Handle player move
+        function makePlayerMove(index) {
+            if (GameState.board[index] !== null || GameState.isGameOver || GameState.turn !== 'player') return;
+            
+            GameState.board[index] = GameState.playerSymbol;
+            soundManager.play('click');
+            
+            // Render move
+            const cell = document.querySelector(`.cell[data-index="${index}"]`);
+            cell.classList.add('x');
+            cell.innerHTML = '<div class="x-mark"></div>';
+            
+            // Check for win
+            const winner = GameLogic.checkWinner(GameState.board);
+            if (winner) {
+                GameState.winner = winner;
+                GameState.isGameOver = true;
+                if (winner === GameState.playerSymbol) {
+                    GameState.playerScore++;
+                    soundManager.play('win');
+                    createWinParticles(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2,
+                        '#FF00AA'
+                    );
+                    showScoreIncrement('player');
+                    Persistence.updateHighScore(GameState.playerScore);
+                } else if (winner === GameState.aiSymbol) {
+                    GameState.aiScore++;
+                    soundManager.play('loss');
+                    createWinParticles(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2,
+                        '#00F0FF'
+                    );
+                    showScoreIncrement('ai');
+                } else {
+                    soundManager.play('click');
+                    createRipple(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2
+                    );
+                }
+                updateUI();
+                return;
+            }
+            
+            // Switch turn
+            GameState.turn = 'ai';
+            updateUI();
+            
+            // AI move after delay
+            setTimeout(() => {
+                makeAIMove();
+            }, 1000);
+        }
+
+        // Handle AI move
+        function makeAIMove() {
+            if (GameState.isGameOver || GameState.turn !== 'ai') return;
+            
+            soundManager.play('aiMove');
+            
+            const move = GameLogic.getAIMove(GameState.board, GameState.difficulty);
+            if (move === undefined) return;
+            
+            GameState.board[move] = GameState.aiSymbol;
+            
+            // Render move
+            const cell = document.querySelector(`.cell[data-index="${move}"]`);
+            cell.classList.add('o');
+            cell.innerHTML = '<div class="o-mark"></div>';
+            
+            // Check for win
+            const winner = GameLogic.checkWinner(GameState.board);
+            if (winner) {
+                GameState.winner = winner;
+                GameState.isGameOver = true;
+                if (winner === GameState.playerSymbol) {
+                    GameState.playerScore++;
+                    soundManager.play('win');
+                    createWinParticles(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2,
+                        '#FF00AA'
+                    );
+                    showScoreIncrement('player');
+                    Persistence.updateHighScore(GameState.playerScore);
+                } else if (winner === GameState.aiSymbol) {
+                    GameState.aiScore++;
+                    soundManager.play('loss');
+                    createWinParticles(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2,
+                        '#00F0FF'
+                    );
+                    showScoreIncrement('ai');
+                } else {
+                    soundManager.play('click');
+                    createRipple(
+                        cell.getBoundingClientRect().left + cell.offsetWidth / 2,
+                        cell.getBoundingClientRect().top + cell.offsetHeight / 2
+                    );
+                }
+                updateUI();
+                return;
+            }
+            
+            // Switch turn
+            GameState.turn = 'player';
+            updateUI();
+        }
+
+        // Reset game
+        function resetGame() {
+            GameState.board = Array(9).fill(null);
+            GameState.turn = 'player';
+            GameState.winner = null;
+            GameState.isGameOver = false;
+            
+            // Clear board UI
+            cells.forEach(cell => {
+                cell.className = 'cell';
+                cell.innerHTML = '';
+            });
+            
+            updateUI();
+            soundManager.play('click');
+        }
+
+        // Change level
+        function changeLevel() {
+            GameState.level = Math.min(GameState.level + 1, 5);
+            GameState.difficulty = ['easy', 'medium', 'hard', 'hard', 'hard'][GameState.level - 1];
+            soundManager.play('click');
+            updateUI();
+        }
+
+        // Handle cell click
+        function handleCellClick(e) {
+            if (GameState.isGameOver || GameState.turn !== 'player') return;
+            
+            const cell = e.target.closest('.cell');
+            if (!cell) return;
+            
+            const index = parseInt(cell.dataset.index);
+            if (GameState.board[index] !== null) return;
+            
+            makePlayerMove(index);
+        }
+
+        // Initialize game
+        function initGame() {
+            // Load high score
+            GameState.highScore = Persistence.loadHighScore();
+            
+            // Event listeners
+            gameBoard.addEventListener('click', handleCellClick);
+            resetBtn.addEventListener('click', resetGame);
+            levelBtn.addEventListener('click', changeLevel);
+            
+            // Initialize UI
+            updateUI();
+        }
+
+        // Game loop
+        function gameLoop(timestamp) {
+            const delta = timestamp - (GameState.lastUpdate || timestamp);
+            GameState.lastUpdate = timestamp;
+            GameState.frameCount++;
+
+            // Update particles
+            for (let i = GameState.particles.length - 1; i >= 0; i--) {
+                GameState.particles[i].update();
+                if (GameState.particles[i].isDead()) {
+                    GameState.particles.splice(i, 1);
+                }
+            }
+
+            // Draw particles
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            GameState.particles.forEach(particle => {
+                particle.draw(ctx);
+            });
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        initGame();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

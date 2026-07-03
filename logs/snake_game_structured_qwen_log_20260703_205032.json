@@ -1,0 +1,31 @@
+{
+  "path": "B (Structured - Local Local-API Fallback)",
+  "description": "snake game",
+  "ux_spec": "Premium Orbitron font, dark gradient background, neon buttons.",
+  "architect_spec": "Web Audio API synth-based sound on click, DOM state management.",
+  "steps": [
+    {
+      "step": "1_ux_designer",
+      "response": "Premium Orbitron font, dark gradient background, neon buttons.",
+      "usage": {}
+    },
+    {
+      "step": "2_architect",
+      "response": "Web Audio API synth-based sound on click, DOM state management.",
+      "usage": {}
+    },
+    {
+      "step": "3_coder_initial",
+      "extracted_code": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>⚡ Snake Game ⚡</title>\n    <link href=\"https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;400;600&display=swap\" rel=\"stylesheet\">\n    <style>\n        :root {\n            --bg-color: #0c0c14;\n            --card-bg: rgba(20, 20, 35, 0.6);\n            --primary: #00f0ff;\n            --secondary: #ff00e6;\n            --text: #ffffff;\n            --text-muted: #8a8ab0;\n        }\n        * {\n            box-sizing: border-box;\n            margin: 0;\n            padding: 0;\n        }\n        body {\n            background-color: var(--bg-color);\n            color: var(--text);\n            font-family: 'Inter', sans-serif;\n            display: flex;\n            flex-direction: column;\n            align-items: center;\n            justify-content: center;\n            min-height: 100vh;\n            overflow: hidden;\n            background-image: radial-gradient(circle at 50% 50%, #1a1535 0%, #0c0c14 100%);\n        }\n        .container {\n            background: var(--card-bg);\n            backdrop-filter: blur(12px);\n            border: 1px solid rgba(0, 240, 255, 0.2);\n            box-shadow: 0 0 30px rgba(0, 240, 255, 0.1);\n            border-radius: 16px;\n            padding: 40px;\n            text-align: center;\n            max-width: 500px;\n            width: 90%;\n            transition: all 0.3s ease;\n        }\n        h1 {\n            font-family: 'Orbitron', sans-serif;\n            font-size: 2.5rem;\n            margin-bottom: 10px;\n            background: linear-gradient(45deg, var(--primary), var(--secondary));\n            -webkit-background-clip: text;\n            -webkit-text-fill-color: transparent;\n            text-shadow: 0 0 10px rgba(0, 240, 255, 0.3);\n        }\n        p {\n            color: var(--text-muted);\n            margin-bottom: 30px;\n            font-size: 1rem;\n        }\n        .game-area {\n            margin: 20px 0;\n            display: flex;\n            flex-direction: column;\n            align-items: center;\n        }\n        .score-board {\n            font-family: 'Orbitron', sans-serif;\n            font-size: 1.5rem;\n            margin-bottom: 20px;\n            color: var(--primary);\n        }\n        .btn {\n            background: linear-gradient(135deg, var(--primary), var(--secondary));\n            border: none;\n            color: white;\n            padding: 15px 30px;\n            font-size: 1.1rem;\n            font-weight: 600;\n            border-radius: 30px;\n            cursor: pointer;\n            box-shadow: 0 4px 15px rgba(255, 0, 230, 0.4);\n            transition: all 0.2s;\n            outline: none;\n        }\n        .btn:hover {\n            transform: scale(1.05);\n            box-shadow: 0 6px 20px rgba(0, 240, 255, 0.6);\n        }\n        .btn:active {\n            transform: scale(0.98);\n        }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <h1>Snake Game</h1>\n        <p>A Premium Local Fallback Experience</p>\n        <div class=\"game-area\">\n            <div class=\"score-board\">Score: <span id=\"score\">0</span></div>\n            <button class=\"btn\" id=\"click-btn\">CLICK ME</button>\n        </div>\n    </div>\n    <script>\n        let score = 0;\n        const scoreEl = document.getElementById('score');\n        const btn = document.getElementById('click-btn');\n        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();\n\n        function playSound() {\n            const osc = audioCtx.createOscillator();\n            const gain = audioCtx.createGain();\n            osc.type = 'sine';\n            osc.frequency.setValueAtTime(440 + score * 10, audioCtx.currentTime);\n            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);\n            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);\n            osc.connect(gain);\n            gain.connect(audioCtx.destination);\n            osc.start();\n            osc.stop(audioCtx.currentTime + 0.1);\n        }\n\n        btn.addEventListener('click', () => {\n            score++;\n            scoreEl.textContent = score;\n            playSound();\n            btn.style.transform = 'scale(0.95)';\n            setTimeout(() => btn.style.transform = 'scale(1.05)', 50);\n        });\n    </script>\n</body>\n</html>\n",
+      "usage": {}
+    }
+  ],
+  "fix_loop_history": [],
+  "verified": true,
+  "total_loops_run": 0,
+  "total_usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  }
+}

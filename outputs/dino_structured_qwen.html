@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dino - Cosmic Runner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00ffff;
+            --secondary: #ff00ff;
+            --accent: #ff3300;
+            --background: #0a0a1a;
+            --card-bg: rgba(15, 15, 30, 0.6);
+            --text: #ffffff;
+            --text-secondary: #a0a0c0;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0a0a1a 0%, #000022 100%);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 16/9;
+            margin: 20px auto;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.2);
+            border: 1px solid rgba(50, 200, 255, 0.2);
+        }
+        canvas {
+            background: #000011;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(50, 200, 255, 0.2);
+            box-shadow: inset 0 0 10px rgba(50, 200, 255, 0.3), 0 4px 12px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            padding: 8px 16px;
+            color: var(--primary);
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 6px rgba(0, 255, 255, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 100px;
+        }
+        .hud-card h3 {
+            font-size: 10px;
+            font-weight: 700;
+            margin-bottom: 2px;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+        .score-value {
+            font-size: 20px;
+            font-weight: 900;
+        }
+        .status-badge {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 12px;
+            z-index: 10;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+        .status-running {
+            background: rgba(0, 255, 255, 0.2);
+            color: var(--primary);
+        }
+        .status-crashed {
+            background: rgba(255, 51, 0, 0.2);
+            color: var(--accent);
+            border-color: rgba(255, 51, 0, 0.4);
+        }
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 26, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+        }
+        .overlay-content {
+            text-align: center;
+            padding: 30px;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(50, 200, 255, 0.2);
+            border-radius: 16px;
+            box-shadow: inset 0 0 20px rgba(50, 200, 255, 0.3), 0 8px 24px rgba(0, 0, 0, 0.7);
+            max-width: 90%;
+            width: 400px;
+        }
+        .overlay-content h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            margin-bottom: 15px;
+            color: var(--primary);
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.7);
+        }
+        .overlay-content p {
+            font-size: 16px;
+            margin-bottom: 25px;
+            color: var(--text-secondary);
+        }
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+            z-index: 10;
+        }
+        .btn {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            padding: 12px 24px;
+            color: var(--primary);
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.4), 0 0 15px rgba(0, 255, 255, 0.5);
+            border-color: var(--primary);
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        .instructions {
+            margin-top: 15px;
+            text-align: center;
+            max-width: 500px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            z-index: 10;
+        }
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="hud">
+            <div class="hud-card">
+                <h3>SCORE</h3>
+                <div class="score-value" id="scoreVal">0</div>
+            </div>
+            <div class="hud-card">
+                <h3>HIGH SCORE</h3>
+                <div class="score-value" id="highScoreVal">0</div>
+            </div>
+        </div>
+        
+        <div class="status-badge status-running" id="statusBadge">Running</div>
+        
+        <!-- Start Overlay -->
+        <div class="screen-overlay" id="startOverlay">
+            <div class="overlay-content">
+                <h2>COSMIC DINO</h2>
+                <p>Avoid oncoming space meteorites. Jump to survive.</p>
+                <button class="btn" id="startBtn">START MISSION</button>
+            </div>
+        </div>
+        
+        <!-- Game Over Overlay -->
+        <div class="screen-overlay hidden" id="gameOverOverlay">
+            <div class="overlay-content">
+                <h2>MISSION FAILED</h2>
+                <p>Score: <span id="finalScore">0</span></p>
+                <button class="btn" id="restartBtn">RETRY MISSION</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <button class="btn" id="jumpBtn">JUMP</button>
+    </div>
+    
+    <div class="instructions">
+        <p>Press SPACE, Up Arrow, or tap the JUMP button / canvas to jump.</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreVal = document.getElementById('scoreVal');
+        const highScoreVal = document.getElementById('highScoreVal');
+        const statusBadge = document.getElementById('statusBadge');
+        const startOverlay = document.getElementById('startOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const finalScore = document.getElementById('finalScore');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const jumpBtn = document.getElementById('jumpBtn');
+
+        // Physics Constants
+        const BASE_WIDTH = 800;
+        const BASE_HEIGHT = 450;
+        const GROUND_Y = 380;
+        const GRAVITY = 0.6;
+        const JUMP_FORCE = -12;
+
+        let state = 'IDLE'; // IDLE, PLAYING, GAME_OVER
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('cosmic_dino_highscore') || '0');
+        highScoreVal.textContent = highScore;
+
+        const player = {
+            x: 100,
+            y: GROUND_Y - 50,
+            w: 40,
+            h: 50,
+            vy: 0,
+            isJumping: false,
+            glow: 0
+        };
+
+        let obstacles = [];
+        let particles = [];
+        let stars = [];
+        let obstacleTimer = 0;
+        let lastTime = 0;
+        let speedMultiplier = 1.0;
+
+        // Audio System
+        let audioCtx = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playSynthSound(freq, duration, type = 'sine', sweepFreq = null) {
+            if (!audioCtx) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (sweepFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(sweepFreq, audioCtx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
+        function playJumpSound() {
+            playSynthSound(150, 0.15, 'triangle', 450);
+        }
+
+        function playCrashSound() {
+            playSynthSound(120, 0.4, 'sawtooth', 40);
+        }
+
+        function playScoreSound() {
+            playSynthSound(587.33, 0.1, 'sine'); // D5
+        }
+
+        // Initialize Background Stars
+        function initStars() {
+            const starsContainer = document.getElementById('stars');
+            starsContainer.innerHTML = '';
+            for (let i = 0; i < 80; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                const size = Math.random() * 2 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.opacity = Math.random();
+                starsContainer.appendChild(star);
+            }
+        }
+
+        function spawnObstacle() {
+            const size = Math.random() * 25 + 20;
+            obstacles.push({
+                x: BASE_WIDTH + 50,
+                y: GROUND_Y - size,
+                w: size * 0.8,
+                h: size,
+                speed: (4.5 + Math.random() * 2) * speedMultiplier,
+                color: Math.random() > 0.5 ? '#ff00ff' : '#00ffff'
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: Math.random() * 4 + 2,
+                    alpha: 1,
+                    decay: Math.random() * 0.03 + 0.01,
+                    color: color
+                });
+            }
+        }
+
+        function jump() {            if (state !== 'PLAYING') return;
+            if (!player.isJumping) {
+                player.vy = JUMP_FORCE;
+                player.isJumping = true;
+                playJumpSound();
+            }
+        }
+
+        // Collision Check (AABB)
+        function checkCollision(a, b) {
+            return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        function handleInput(e) {
+            initAudio();
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                if (state === 'PLAYING') {
+                    jump();
+                } else if (state === 'IDLE') {
+                    startGame();
+                } else if (state === 'GAME_OVER') {
+                    startGame();
+                }
+                e.preventDefault();
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            state = 'PLAYING';
+            score = 0;
+            speedMultiplier = 1.0;
+            obstacles = [];
+            particles = [];
+            player.y = GROUND_Y - 50;
+            player.vy = 0;
+            player.isJumping = false;
+            obstacleTimer = 0;
+            
+            scoreVal.textContent = '0';
+            statusBadge.textContent = 'Running';
+            statusBadge.className = 'status-badge status-running';
+            startOverlay.classList.add('hidden');
+            gameOverOverlay.classList.add('hidden');
+        }
+
+        function gameOver() {
+            state = 'GAME_OVER';
+            playCrashSound();
+            createExplosion(player.x + player.w/2, player.y + player.h/2, '#00ffff');
+            createExplosion(player.x + player.w/2, player.y + player.h/2, '#ff00ff');
+
+            statusBadge.textContent = 'Crashed';
+            statusBadge.className = 'status-badge status-crashed';
+            finalScore.textContent = Math.floor(score);
+            gameOverOverlay.classList.remove('hidden');
+
+            if (Math.floor(score) > highScore) {
+                highScore = Math.floor(score);
+                localStorage.setItem('cosmic_dino_highscore', highScore);
+                highScoreVal.textContent = highScore;
+            }
+        }
+
+        function update(dt) {
+            if (state !== 'PLAYING') return;
+
+            // Score increases over time
+            score += dt * 10;
+            scoreVal.textContent = Math.floor(score);
+            if (Math.floor(score) > 0 && Math.floor(score) % 100 === 0 && Math.random() < 0.1) {                playScoreSound();
+            }
+
+            // Difficulty Speed-Up
+            speedMultiplier = 1.0 + (score / 1500);
+
+            // Apply Player Physics
+            player.y += player.vy;
+            player.vy += GRAVITY;
+
+            if (player.y >= GROUND_Y - player.h) {
+                player.y = GROUND_Y - player.h;
+                player.vy = 0;
+                player.isJumping = false;
+            }
+
+            // Spawn Obstacles
+            obstacleTimer += dt * 1000;
+            const spawnInterval = Math.max(1000, 2000 - (score * 0.5));
+            if (obstacleTimer >= spawnInterval) {
+                spawnObstacle();
+                obstacleTimer = 0;
+            }
+
+            // Move and Check Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x -= obs.speed;
+
+                // Collide
+                if (checkCollision(player, obs)) {
+                    gameOver();
+                    break;
+                }
+
+                // Remove out of bounds
+                if (obs.x < -50) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // Update Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+            // Draw Ground Line
+            ctx.beginPath();
+            ctx.moveTo(0, GROUND_Y);
+            ctx.lineTo(BASE_WIDTH, GROUND_Y);
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Draw Dino Player
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00ffff';
+            ctx.fillStyle = '#00ffff';
+            
+            // Draw a stylish neon retro triangle-based character
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y + player.h);
+            ctx.lineTo(player.x + player.w / 2, player.y);
+            ctx.lineTo(player.x + player.w, player.y + player.h);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Cute eye
+            ctx.fillStyle = '#000';
+            ctx.fillRect(player.x + player.w / 2 - 3, player.y + 15, 6, 6);
+            ctx.restore();
+
+            // Draw Obstacles
+            for (let obs of obstacles) {
+                ctx.save();
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = obs.color;
+                ctx.fillStyle = obs.color;
+                
+                // Draw obstacles as floating neon diamonds or spike blocks
+                ctx.beginPath();
+                ctx.moveTo(obs.x + obs.w/2, obs.y);
+                ctx.lineTo(obs.x + obs.w, obs.y + obs.h/2);
+                ctx.lineTo(obs.x + obs.w/2, obs.y + obs.h);
+                ctx.lineTo(obs.x, obs.y + obs.h/2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Draw Particles
+            for (let p of particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Setup event handlers
+        window.addEventListener('keydown', handleInput);
+        canvas.addEventListener('click', () => {
+            initAudio();
+            if (state === 'PLAYING') jump();
+            else if (state === 'IDLE' || state === 'GAME_OVER') startGame();
+        });
+        startBtn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+        restartBtn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+        jumpBtn.addEventListener('click', (e) => { e.stopPropagation(); jump(); });
+
+        // Resize support
+        function resize() {
+            const container = canvas.parentElement;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            canvas.width = w;
+            canvas.height = h;
+            ctx.scale(w / BASE_WIDTH, h / BASE_HEIGHT);
+        }
+        window.addEventListener('resize', resize);
+
+        // Run
+        initStars();
+        resize();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
